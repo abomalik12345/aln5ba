@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { Menu, X, User, Home, Building2, BookOpen, Info, Phone, LogIn, LogOut, Settings } from 'lucide-react'
 
@@ -7,12 +7,11 @@ const Header: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
   const { user, profile, signOut } = useAuth()
-  const navigate = useNavigate()
 
   const handleSignOut = async () => {
-    await signOut()
-    navigate('/')
     setIsProfileMenuOpen(false)
+    setIsMenuOpen(false)
+    await signOut()
   }
 
   const menuItems = [
@@ -62,7 +61,16 @@ const Header: React.FC = () => {
                 </button>
 
                 {isProfileMenuOpen && (
-                  <div className="absolute left-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50">
+                  <div className="absolute left-0 mt-2 w-56 bg-white rounded-md shadow-lg py-1 z-50">
+                    <Link
+                      to="/profile"
+                      className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center space-x-2 space-x-reverse"
+                      onClick={() => setIsProfileMenuOpen(false)}
+                    >
+                      <User className="h-4 w-4" />
+                      <span>ملفي الشخصي</span>
+                    </Link>
+                    
                     {profile?.role === 'admin' && (
                       <Link
                         to="/admin"
@@ -70,17 +78,12 @@ const Header: React.FC = () => {
                         onClick={() => setIsProfileMenuOpen(false)}
                       >
                         <Settings className="h-4 w-4" />
-                        <span>لوحة التحكم</span>
+                        <span>لوحة تحكم المشرف</span>
                       </Link>
                     )}
-                    <Link
-                      to="/profile"
-                      className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center space-x-2 space-x-reverse"
-                      onClick={() => setIsProfileMenuOpen(false)}
-                    >
-                      <User className="h-4 w-4" />
-                      <span>الملف الشخصي</span>
-                    </Link>
+
+                    <div className="border-t border-gray-100 my-1"></div>
+
                     <button
                       onClick={handleSignOut}
                       className="block w-full text-right px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center space-x-2 space-x-reverse"
@@ -129,44 +132,48 @@ const Header: React.FC = () => {
                 </Link>
               ))}
 
-              {user ? (
-                <>
-                  {profile?.role === 'admin' && (
+              <div className="border-t pt-4 mt-4">
+                {user ? (
+                  <>
                     <Link
-                      to="/admin"
+                      to="/profile"
                       className="text-gray-700 hover:text-blue-600 block px-3 py-2 text-base font-medium flex items-center space-x-2 space-x-reverse"
                       onClick={() => setIsMenuOpen(false)}
                     >
-                      <Settings className="h-5 w-5" />
-                      <span>لوحة التحكم</span>
+                      <User className="h-5 w-5" />
+                      <span>ملفي الشخصي</span>
                     </Link>
-                  )}
+
+                    {profile?.role === 'admin' && (
+                      <Link
+                        to="/admin"
+                        className="text-gray-700 hover:text-blue-600 block px-3 py-2 text-base font-medium flex items-center space-x-2 space-x-reverse"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        <Settings className="h-5 w-5" />
+                        <span>لوحة تحكم المشرف</span>
+                      </Link>
+                    )}
+                    
+                    <button
+                      onClick={handleSignOut}
+                      className="text-gray-700 hover:text-blue-600 block px-3 py-2 text-base font-medium flex items-center space-x-2 space-x-reverse w-full text-right"
+                    >
+                      <LogOut className="h-5 w-5" />
+                      <span>تسجيل الخروج</span>
+                    </button>
+                  </>
+                ) : (
                   <Link
-                    to="/profile"
+                    to="/login"
                     className="text-gray-700 hover:text-blue-600 block px-3 py-2 text-base font-medium flex items-center space-x-2 space-x-reverse"
                     onClick={() => setIsMenuOpen(false)}
                   >
-                    <User className="h-5 w-5" />
-                    <span>الملف الشخصي</span>
+                    <LogIn className="h-5 w-5" />
+                    <span>تسجيل الدخول</span>
                   </Link>
-                  <button
-                    onClick={handleSignOut}
-                    className="text-gray-700 hover:text-blue-600 block px-3 py-2 text-base font-medium flex items-center space-x-2 space-x-reverse w-full text-right"
-                  >
-                    <LogOut className="h-5 w-5" />
-                    <span>تسجيل الخروج</span>
-                  </button>
-                </>
-              ) : (
-                <Link
-                  to="/login"
-                  className="text-gray-700 hover:text-blue-600 block px-3 py-2 text-base font-medium flex items-center space-x-2 space-x-reverse"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  <LogIn className="h-5 w-5" />
-                  <span>تسجيل الدخول</span>
-                </Link>
-              )}
+                )}
+              </div>
             </div>
           </div>
         )}

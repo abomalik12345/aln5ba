@@ -174,7 +174,7 @@ const ApartmentDetails: React.FC = () => {
     )
   }
 
-  const images = apartment.images?.length > 0 ? apartment.images : ['https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://placehold.co/800x600']
+  const images = apartment.images?.length > 0 ? apartment.images : ['https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://placehold.co/800x600']
 
   return (
     <div className="min-h-screen bg-gray-50">

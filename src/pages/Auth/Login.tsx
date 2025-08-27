@@ -2,7 +2,6 @@ import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react'
-import toast from 'react-hot-toast'
 
 const Login: React.FC = () => {
   const [email, setEmail] = useState('')
@@ -90,6 +89,14 @@ const Login: React.FC = () => {
                 >
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end">
+              <div className="text-sm">
+                <Link to="/forgot-password" className="font-medium text-blue-600 hover:text-blue-500">
+                  هل نسيت كلمة المرور؟
+                </Link>
               </div>
             </div>
 

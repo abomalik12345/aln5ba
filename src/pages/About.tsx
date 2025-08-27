@@ -84,7 +84,7 @@ const About: React.FC = () => {
               className="relative"
             >
               <img
-                src="https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://placehold.co/600x400"
+                src="https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://placehold.co/600x400"
                 alt="عن الشركة"
                 className="rounded-lg shadow-lg"
               />
@@ -181,7 +181,7 @@ const About: React.FC = () => {
               transition={{ duration: 0.8 }}
             >
               <img
-                src="https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://placehold.co/600x400"
+                src="https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://placehold.co/600x400"
                 alt="رؤيتنا"
                 className="rounded-lg shadow-lg"
               />

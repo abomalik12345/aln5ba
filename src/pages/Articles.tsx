@@ -83,7 +83,7 @@ const Articles: React.FC = () => {
                 >
                   <div className="relative">
                     <img
-                      src={article.image_url || 'https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://placehold.co/400x240'}
+                      src={article.image_url || 'https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://placehold.co/400x240'}
                       alt={article.title}
                       className="w-full h-48 object-cover"
                     />

@@ -1,33 +1,50 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { motion } from 'framer-motion'
 import { supabase, Profile } from '../../lib/supabase'
-import { Search, Edit, Trash2, UserCheck, UserX } from 'lucide-react'
+import { Search, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import Pagination from '../../components/Admin/Pagination'
+
+const ITEMS_PER_PAGE = 10;
 
 const AdminUsers: React.FC = () => {
   const [users, setUsers] = useState<Profile[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalItems, setTotalItems] = useState(0)
 
-  useEffect(() => {
-    fetchUsers()
-  }, [])
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      setLoading(true)
+      const from = (currentPage - 1) * ITEMS_PER_PAGE;
+      const to = from + ITEMS_PER_PAGE - 1;
+
+      let query = supabase
         .from('profiles')
-        .select('*')
+        .select('*', { count: 'exact' })
         .order('created_at', { ascending: false })
+        .range(from, to);
+
+      if (searchTerm) {
+        query = query.or(`full_name.ilike.%${searchTerm}%,email.ilike.%${searchTerm}%`);
+      }
+
+      const { data, error, count } = await query;
       if (error) throw error
       setUsers(data || [])
+      setTotalItems(count || 0)
     } catch (error: any) {
       toast.error('خطأ في تحميل المستخدمين')
       console.error('Error:', error)
     } finally {
       setLoading(false)
     }
-  }
+  }, [currentPage, searchTerm])
+
+  useEffect(() => {
+    fetchUsers()
+  }, [fetchUsers])
 
   const handleRoleChange = async (userId: string, newRole: 'user' | 'admin') => {
     try {
@@ -43,11 +60,6 @@ const AdminUsers: React.FC = () => {
       console.error('Error:', error)
     }
   }
-
-  const filteredUsers = users.filter(user =>
-    user.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.email.toLowerCase().includes(searchTerm.toLowerCase())
-  )
 
   return (
     <div className="space-y-6">
@@ -66,12 +78,15 @@ const AdminUsers: React.FC = () => {
               type="text"
               placeholder="البحث بالاسم أو البريد الإلكتروني..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-full pr-10 pl-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
           <div className="text-sm text-gray-600 flex items-center">
-            المجموع: {filteredUsers.length} مستخدم
+            المجموع: {totalItems} مستخدم
           </div>
         </div>
       </div>
@@ -88,7 +103,7 @@ const AdminUsers: React.FC = () => {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {filteredUsers.map((user) => (
+              {users.map((user) => (
                 <motion.tr key={user.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm font-medium text-gray-900">{user.full_name}</div>
@@ -117,6 +132,11 @@ const AdminUsers: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination 
+          currentPage={currentPage}
+          totalPages={Math.ceil(totalItems / ITEMS_PER_PAGE)}
+          onPageChange={setCurrentPage}
+        />
       </div>
     </div>
   )

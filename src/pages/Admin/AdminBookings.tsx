@@ -1,45 +1,60 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { motion } from 'framer-motion'
 import { supabase, Booking } from '../../lib/supabase'
-import { Search, Filter, CheckCircle, XCircle, Clock, RefreshCw } from 'lucide-react'
+import { Search, CheckCircle, XCircle, Clock, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
+import Pagination from '../../components/Admin/Pagination'
 
 type BookingWithDetails = Booking & {
   apartment?: { title: string }
   user?: { full_name: string, email: string }
 }
 
+const ITEMS_PER_PAGE = 10;
+
 const AdminBookings: React.FC = () => {
   const [bookings, setBookings] = useState<BookingWithDetails[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'confirmed' | 'cancelled' | 'completed'>('all')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalItems, setTotalItems] = useState(0)
 
-  useEffect(() => {
-    fetchBookings()
-  }, [])
-
-  const fetchBookings = async () => {
+  const fetchBookings = useCallback(async () => {
     try {
       setLoading(true)
-      const { data, error } = await supabase
+      const from = (currentPage - 1) * ITEMS_PER_PAGE;
+      const to = from + ITEMS_PER_PAGE - 1;
+
+      let query = supabase
         .from('bookings')
-        .select(`
-          *,
-          apartment:apartments(title),
-          user:profiles(full_name, email)
-        `)
+        .select(`*, apartment:apartments(title), user:profiles(full_name, email)`, { count: 'exact' })
         .order('created_at', { ascending: false })
+        .range(from, to);
+
+      if (filterStatus !== 'all') {
+        query = query.eq('status', filterStatus);
+      }
+      if (searchTerm) {
+        query = query.or(`user.full_name.ilike.%${searchTerm}%,apartment.title.ilike.%${searchTerm}%`, { referencedTable: 'profiles' });
+      }
+      
+      const { data, error, count } = await query;
 
       if (error) throw error
       setBookings(data || [])
+      setTotalItems(count || 0)
     } catch (error: any) {
       toast.error('خطأ في تحميل الحجوزات')
       console.error('Error:', error)
     } finally {
       setLoading(false)
     }
-  }
+  }, [currentPage, filterStatus, searchTerm])
+
+  useEffect(() => {
+    fetchBookings()
+  }, [fetchBookings])
 
   const handleStatusChange = async (id: string, newStatus: Booking['status']) => {
     try {
@@ -67,13 +82,6 @@ const AdminBookings: React.FC = () => {
     }
   }
 
-  const filteredBookings = bookings.filter(booking => {
-    const matchesSearch = booking.user?.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         booking.apartment?.title?.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesStatus = filterStatus === 'all' || booking.status === filterStatus
-    return matchesSearch && matchesStatus
-  })
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -95,13 +103,19 @@ const AdminBookings: React.FC = () => {
               type="text"
               placeholder="البحث بالاسم أو الشقة..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-full pr-10 pl-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
           <select
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value as any)}
+            onChange={(e) => {
+              setFilterStatus(e.target.value as any);
+              setCurrentPage(1);
+            }}
             className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="all">جميع الحالات</option>
@@ -111,7 +125,7 @@ const AdminBookings: React.FC = () => {
             <option value="completed">مكتمل</option>
           </select>
           <div className="text-sm text-gray-600 flex items-center">
-            المجموع: {filteredBookings.length} حجز
+            المجموع: {totalItems} حجز
           </div>
         </div>
       </div>
@@ -130,7 +144,7 @@ const AdminBookings: React.FC = () => {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {filteredBookings.map((booking) => {
+              {bookings.map((booking) => {
                 const statusInfo = getStatusInfo(booking.status)
                 return (
                   <motion.tr key={booking.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hover:bg-gray-50">
@@ -156,7 +170,7 @@ const AdminBookings: React.FC = () => {
                         onChange={(e) => handleStatusChange(booking.id, e.target.value as Booking['status'])}
                         className="text-sm border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
                       >
-                        <option value="pending">قيد الانتظar</option>
+                        <option value="pending">قيد الانتظار</option>
                         <option value="confirmed">تأكيد</option>
                         <option value="cancelled">إلغاء</option>
                         <option value="completed">إكمال</option>
@@ -168,6 +182,11 @@ const AdminBookings: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination 
+          currentPage={currentPage}
+          totalPages={Math.ceil(totalItems / ITEMS_PER_PAGE)}
+          onPageChange={setCurrentPage}
+        />
       </div>
     </div>
   )

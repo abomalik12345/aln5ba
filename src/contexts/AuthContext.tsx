@@ -11,6 +11,8 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
   updateProfile: (updates: Partial<Profile>) => Promise<void>
+  updatePassword: (newPassword: string) => Promise<void>
+  sendPasswordResetEmail: (email: string) => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -28,32 +30,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    const fetchSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      setUser(session?.user ?? null)
-      if (session?.user) {
-        await fetchProfile(session.user.id)
-      }
-      setLoading(false)
-    }
-    fetchSession()
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        setUser(session?.user ?? null)
-        if (session?.user) {
-          await fetchProfile(session.user.id)
-        } else {
-          setProfile(null)
-        }
-        setLoading(false)
-      }
-    )
-
-    return () => subscription?.unsubscribe()
-  }, [])
-
   const fetchProfile = async (userId: string) => {
     try {
       const { data, error } = await supabase
@@ -63,14 +39,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .single()
 
       if (error) {
-        // This error (PGRST116) occurs if no profile is found for the user.
-        // This is a recoverable state, not a critical error.
-        // We log a warning and set the profile to null.
         if (error.code === 'PGRST116') {
           console.warn('No profile found for this user. A profile should be created automatically on sign up.');
           setProfile(null)
         } else {
-          // For other database errors, we throw them to be caught below.
           throw error
         }
       } else {
@@ -79,9 +51,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (error) {
       toast.error('حدث خطأ أثناء جلب الملف الشخصي.')
       console.error('Error fetching profile:', error)
-      setProfile(null) // Ensure profile is null on any other error
+      setProfile(null)
     }
   }
+
+  useEffect(() => {
+    setLoading(true)
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      const currentUser = session?.user ?? null
+      setUser(currentUser)
+
+      if (event === 'PASSWORD_RECOVERY') {
+        // Don't fetch profile during password recovery
+      } else if (currentUser) {
+        await fetchProfile(currentUser.id)
+      } else {
+        setProfile(null)
+      }
+      setLoading(false)
+    })
+
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [])
 
   const signUp = async (email: string, password: string, fullName: string) => {
     try {
@@ -97,7 +91,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       })
 
       if (error) throw error
-      // The success message is now handled in the component
     } catch (error: any) {
       toast.error(error.message)
       throw error
@@ -106,12 +99,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signIn = async (email: string, password: string) => {
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data: signInData, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
 
       if (error) throw error
+      if (!signInData.user) throw new Error('Login successful but no user object was returned.')
+
+      await fetchProfile(signInData.user.id)
+      
       toast.success('تم تسجيل الدخول بنجاح!')
     } catch (error: any) {
       if (error && error.message === 'Email not confirmed') {
@@ -127,6 +124,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const { error } = await supabase.auth.signOut()
       if (error) throw error
+      
       toast.success('تم تسجيل الخروج بنجاح!')
     } catch (error: any) {
       toast.error('خطأ في تسجيل الخروج')
@@ -145,13 +143,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (error) throw error
       
-      setProfile(prev => prev ? { ...prev, ...updates } : null)
+      await fetchProfile(user.id);
       toast.success('تم تحديث الملف الشخصي بنجاح!')
-    } catch (error: any) {
+    } catch (error: any)      {
       toast.error('خطأ في تحديث الملف الشخصي')
       throw error
     }
   }
+
+  const updatePassword = async (newPassword: string) => {
+    if (!user) return
+
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword })
+      if (error) throw error
+      toast.success('تم تغيير كلمة المرور بنجاح!')
+    } catch (error: any) {
+      toast.error('خطأ في تغيير كلمة المرور')
+      throw error
+    }
+  }
+
+  const sendPasswordResetEmail = async (email: string) => {
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+    } catch (error: any) {
+      toast.error('حدث خطأ أثناء إرسال رابط إعادة التعيين.');
+      throw error;
+    }
+  };
 
   const value = {
     user,
@@ -161,6 +184,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     signIn,
     signOut,
     updateProfile,
+    updatePassword,
+    sendPasswordResetEmail,
   }
 
   return (

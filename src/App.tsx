@@ -7,6 +7,8 @@ import Footer from './components/Layout/Footer'
 import Home from './pages/Home'
 import Login from './pages/Auth/Login'
 import Register from './pages/Auth/Register'
+import ForgotPassword from './pages/Auth/ForgotPassword'
+import ResetPassword from './pages/Auth/ResetPassword'
 import RentApartments from './pages/RentApartments'
 import SaleApartments from './pages/SaleApartments'
 import ApartmentDetails from './pages/ApartmentDetails'
@@ -28,6 +30,8 @@ function App() {
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/rent" element={<RentApartments />} />
               <Route path="/sale" element={<SaleApartments />} />
               <Route path="/apartment/:id" element={<ApartmentDetails />} />

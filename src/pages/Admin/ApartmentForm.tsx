@@ -3,9 +3,10 @@ import { useForm, SubmitHandler } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import { supabase, Apartment } from '../../lib/supabase'
+import { useAuth } from '../../contexts/AuthContext'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
-import { UploadCloud, X } from 'lucide-react'
+import { UploadCloud } from 'lucide-react'
 
 const apartmentSchema = z.object({
   title: z.string().min(5, 'العنوان يجب أن يكون 5 أحرف على الأقل'),
@@ -30,6 +31,7 @@ interface ApartmentFormProps {
 
 const ApartmentForm: React.FC<ApartmentFormProps> = ({ apartment }) => {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [loading, setLoading] = useState(false)
   const [imageFiles, setImageFiles] = useState<File[]>([])
   const [imagePreviews, setImagePreviews] = useState<string[]>(apartment?.images || [])
@@ -75,6 +77,10 @@ const ApartmentForm: React.FC<ApartmentFormProps> = ({ apartment }) => {
   }
 
   const onSubmit: SubmitHandler<ApartmentFormData> = async (data) => {
+    if (!user) {
+      toast.error('يجب أن تكون مسجلاً للدخول لإجراء هذه العملية')
+      return
+    }
     setLoading(true)
     try {
       const imageUrls = await uploadImages()
@@ -86,6 +92,7 @@ const ApartmentForm: React.FC<ApartmentFormProps> = ({ apartment }) => {
         amenities: amenitiesArray,
         sale_price: listingType === 'sale' ? data.sale_price : null,
         price_per_night: listingType === 'rent' ? data.price_per_night : 0,
+        owner_id: user.id, // This is the fix
       }
 
       if (apartment) {
@@ -137,14 +144,13 @@ const ApartmentForm: React.FC<ApartmentFormProps> = ({ apartment }) => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {listingType === 'rent' && (
+        {listingType === 'rent' ? (
           <div>
             <label className="block text-sm font-medium text-gray-700">السعر / ليلة (ج.م)</label>
             <input type="number" {...register('price_per_night', { valueAsNumber: true })} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm" />
             {errors.price_per_night && <p className="text-red-500 text-xs mt-1">{errors.price_per_night.message}</p>}
           </div>
-        )}
-        {listingType === 'sale' && (
+        ) : (
           <div>
             <label className="block text-sm font-medium text-gray-700">سعر البيع (ج.م)</label>
             <input type="number" {...register('sale_price', { valueAsNumber: true })} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm" />

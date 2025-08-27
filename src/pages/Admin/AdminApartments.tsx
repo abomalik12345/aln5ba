@@ -1,54 +1,70 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { motion } from 'framer-motion'
 import { supabase, Apartment } from '../../lib/supabase'
 import { Plus, Edit, Trash2, Search, Eye, EyeOff } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Link } from 'react-router-dom'
+import Pagination from '../../components/Admin/Pagination'
+
+const ITEMS_PER_PAGE = 10;
 
 const AdminApartments: React.FC = () => {
   const [apartments, setApartments] = useState<Apartment[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [filterType, setFilterType] = useState<'all' | 'rent' | 'sale'>('all')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalItems, setTotalItems] = useState(0)
 
-  useEffect(() => {
-    fetchApartments()
-  }, [])
-
-  const fetchApartments = async () => {
+  const fetchApartments = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      setLoading(true)
+      const from = (currentPage - 1) * ITEMS_PER_PAGE;
+      const to = from + ITEMS_PER_PAGE - 1;
+
+      let query = supabase
         .from('apartments')
-        .select('*')
+        .select('*', { count: 'exact' })
         .order('created_at', { ascending: false })
+        .range(from, to);
+
+      if (filterType !== 'all') {
+        query = query.eq('listing_type', filterType);
+      }
+      if (searchTerm) {
+        query = query.or(`title.ilike.%${searchTerm}%,city.ilike.%${searchTerm}%`);
+      }
+
+      const { data, error, count } = await query;
+
       if (error) throw error
       setApartments(data || [])
+      setTotalItems(count || 0)
     } catch (error: any) {
       toast.error('خطأ في تحميل الشقق')
       console.error('Error:', error)
     } finally {
       setLoading(false)
     }
-  }
+  }, [currentPage, filterType, searchTerm]);
+
+  useEffect(() => {
+    fetchApartments()
+  }, [fetchApartments])
 
   const handleDelete = async (id: string) => {
     if (!confirm('هل أنت متأكد من حذف هذه الشقة؟ هذا الإجراء لا يمكن التراجع عنه.')) return
     try {
-      // First, delete associated images from storage
       const { data: apartmentToDelete } = await supabase.from('apartments').select('images').eq('id', id).single();
       if (apartmentToDelete?.images && apartmentToDelete.images.length > 0) {
         const fileNames = apartmentToDelete.images.map(url => url.substring(url.lastIndexOf('/') + 1));
         await supabase.storage.from('apartment-images').remove(fileNames);
       }
 
-      // Then, delete the apartment record
-      const { error } = await supabase
-        .from('apartments')
-        .delete()
-        .eq('id', id)
+      const { error } = await supabase.from('apartments').delete().eq('id', id)
       if (error) throw error
-      setApartments(prev => prev.filter(apt => apt.id !== id))
       toast.success('تم حذف الشقة بنجاح')
+      fetchApartments() // Refresh list
     } catch (error: any) {
       toast.error('خطأ في حذف الشقة')
       console.error('Error:', error)
@@ -74,26 +90,6 @@ const AdminApartments: React.FC = () => {
     }
   }
 
-  const filteredApartments = apartments.filter(apartment => {
-    const matchesSearch = apartment.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         apartment.city.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesType = filterType === 'all' || apartment.listing_type === filterType
-    return matchesSearch && matchesType
-  })
-
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="animate-pulse">
-            <div className="bg-gray-200 h-8 w-48 rounded mb-4"></div>
-            <div className="bg-gray-200 h-4 w-64 rounded"></div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -115,13 +111,19 @@ const AdminApartments: React.FC = () => {
               type="text"
               placeholder="البحث في الشقق..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-full pr-10 pl-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
           <select
             value={filterType}
-            onChange={(e) => setFilterType(e.target.value as 'all' | 'rent' | 'sale')}
+            onChange={(e) => {
+              setFilterType(e.target.value as 'all' | 'rent' | 'sale');
+              setCurrentPage(1);
+            }}
             className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="all">جميع الأنواع</option>
@@ -129,7 +131,7 @@ const AdminApartments: React.FC = () => {
             <option value="sale">للبيع</option>
           </select>
           <div className="text-sm text-gray-600 flex items-center">
-            المجموع: {filteredApartments.length} شقة
+            المجموع: {totalItems} شقة
           </div>
         </div>
       </div>
@@ -148,12 +150,12 @@ const AdminApartments: React.FC = () => {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {filteredApartments.map((apartment) => (
+              {apartments.map((apartment) => (
                 <motion.tr key={apartment.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
                       <div className="flex-shrink-0 h-12 w-12">
-                        <img className="h-12 w-12 rounded-lg object-cover" src={apartment.images?.[0] || 'https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://placehold.co/100x100'} alt={apartment.title} />
+                        <img className="h-12 w-12 rounded-lg object-cover" src={apartment.images?.[0] || 'https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://img-wrapper.vercel.app/image?url=https://placehold.co/100x100'} alt={apartment.title} />
                       </div>
                       <div className="mr-4">
                         <div className="text-sm font-medium text-gray-900 line-clamp-1">{apartment.title}</div>
@@ -187,6 +189,11 @@ const AdminApartments: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination 
+          currentPage={currentPage}
+          totalPages={Math.ceil(totalItems / ITEMS_PER_PAGE)}
+          onPageChange={setCurrentPage}
+        />
       </div>
     </div>
   )
